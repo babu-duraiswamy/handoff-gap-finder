@@ -90,12 +90,17 @@ def _ask_anthropic(system: str, user: str, max_tokens: int, timeout: int) -> str
 
 def _ask_openai_compatible(system: str, user: str, max_tokens: int, timeout: int) -> str:
     key = os.environ.get("GAPFINDER_API_KEY", "local-dev")
+    body = {"model": model_name(), "stream": False,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}]}
+    # subAPI rejects max_tokens (it cannot honour token limits), so it is left out here.
+    # Thinking effort is optional: low, medium, high, xhigh or max. Unset = the gateway default.
+    effort = os.environ.get("GAPFINDER_REASONING_EFFORT")
+    if effort:
+        body["reasoning_effort"] = effort
     payload = _post(
         f"{base_url()}/chat/completions",
-        # subAPI rejects max_tokens (it cannot honour token limits), so it is left out here
-        {"model": model_name(), "stream": False,
-         "messages": [{"role": "system", "content": system},
-                      {"role": "user", "content": user}]},
+        body,
         {"authorization": f"Bearer {key}"},
         timeout, "Model gateway",
     )

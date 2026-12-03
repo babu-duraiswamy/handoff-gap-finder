@@ -6,7 +6,13 @@ anything the customer could later hold us to. Include verbal promises from call 
 even if they are not in the SOW. Ignore background, marketing language and the customer's own
 requirements unless the vendor has agreed to them.
 
-Return ONLY a JSON array. Each item:
+Work in two passes and return ONLY one JSON object with two keys.
+
+Pass 1, "candidates": copy every sentence or bullet from the documents that could be a promise,
+word for word, one string per item. Read every section, including call notes and the SOW scope,
+commercials and service levels. Do not judge yet. Be generous here.
+
+Pass 2, "commitments": from the candidates only, keep the real commitments. Each item:
 {
   "text": "short restatement of the commitment",
   "source_doc": "file name it came from",
@@ -15,7 +21,7 @@ Return ONLY a JSON array. Each item:
   "is_measurable": true or false (does it have a number, date, or testable acceptance measure?),
   "in_sow": true or false (is it written in the SOW, not only in call notes?)
 }
-Do not invent commitments. If a document has none, return an empty array."""
+Do not invent commitments. If there are none, return an empty "commitments" array."""
 
 ASSESS_SYSTEM = """You are a delivery feasibility reviewer. For each commitment, compare it
 against the organisation's REALITY BASE (capabilities, standing constraints, past issues) and

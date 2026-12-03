@@ -108,6 +108,14 @@ class ClaudePathTests(unittest.TestCase):
         self.assertEqual(result["engine"], "offline")
 
 
+class TwoPassReplyTests(unittest.TestCase):
+    def test_accepts_two_pass_object_and_old_list_shape(self):
+        two_pass = {"candidates": ["x"], "commitments": [{"text": "a"}]}
+        self.assertEqual(pipeline._items_from_extraction(two_pass), [{"text": "a"}])
+        self.assertEqual(pipeline._items_from_extraction([{"text": "b"}]), [{"text": "b"}])
+        self.assertEqual(pipeline._items_from_extraction({"candidates": []}), [])
+
+
 class ManualModeTests(unittest.TestCase):
     """Manual mode: the tool waits for pasted replies, then builds the report."""
 

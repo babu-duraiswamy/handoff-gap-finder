@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 def evaluate(result: dict, labels: list[dict]) -> dict:
     rows, correct, missing = [], 0, []
     for label in labels:
-        hits = [c for c in result["commitments"] if label["match"].lower() in c["text"].lower()]
+        # Match the restated text or the exact source quote, so a paraphrase is not counted as a miss
+        needle = label["match"].lower()
+        hits = [c for c in result["commitments"]
+                if needle in (c["text"] + " " + (c.get("source_quote") or "")).lower()]
         if not hits:
             missing.append(label["match"])
             continue

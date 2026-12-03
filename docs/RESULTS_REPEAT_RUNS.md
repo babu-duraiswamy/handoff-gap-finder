@@ -60,3 +60,32 @@ safety net, but it did not fix extraction on its own.
 Rules-only note: Harbor Health stays at 64% because "works offline" ties between two capabilities
 and the first one wins. That is a matching weakness in the rules engine, not something to tune
 away by label.
+
+## Step 2: two-pass extraction and high thinking effort (five runs, via subAPI)
+
+Changes: the extraction prompt quotes candidate sentences before classifying them, and the
+request asks for `reasoning_effort: high`.
+
+**Evaluation fix first.** The label matcher only checked the model's restated text, so a
+paraphrase counted as a miss ("Host customer data in the EU region" did not match "Data hosted in
+the EU region"). It now also checks the exact source quote. All three test sets were rescored with
+this matcher using `python3 -m eval.rescore`, without new model calls, so the comparison is fair.
+
+| Test | Overall (rescored) | Labels correct in every run | Labels never correct |
+|---|---|---|---|
+| Baseline | 70.4% | 32 of 54 | 13 |
+| Step 1: backstop and wider cues | 68.6% | 31 of 54 | 8 |
+| Step 2: two-pass and high effort | 65.4% | 34 of 54 | 15 |
+
+Per deal (Step 2): Fabrikam 40%, Green Grid 60%, Harbor Health 82%, Lumen 69% (four runs, one run
+lost), Northwind 75%.
+
+**Reading.** Extraction improved: the two-pass prompt found the verbal promises more reliably.
+Judgement got worse: at high effort the model marked clearly covered items ("CSV export",
+"REST API") as ambiguous, which cost more accuracy than extraction gained. Fabrikam and Green Grid
+dropped most. Keeping the two-pass prompt and dropping high effort is the untested next candidate;
+it needs its own five-run test before it can be claimed to help.
+
+**Run incident.** The Step 2 test was stopped early by a `pkill` I issued while Northwind was still
+running, so Northwind's runs were refused. Northwind was rerun separately and merged. Lumen's fifth
+run was cut off by the gateway and is missing. The overall figure above includes that gap.

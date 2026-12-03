@@ -112,11 +112,18 @@ def extract_offline(docs: list[dict], categories: list[dict]) -> list[dict]:
     return _number(found)
 
 
+def _items_from_extraction(raw) -> list:
+    """The two-pass prompt returns {"candidates", "commitments"}; older replies were a bare list."""
+    if isinstance(raw, dict):
+        return raw.get("commitments") or []
+    return raw or []
+
+
 def extract_claude(docs: list[dict], categories: list[dict]) -> list[dict]:
     raw = llm.ask_json(EXTRACT_SYSTEM, extract_user_prompt(docs, categories), max_tokens=6000)
     valid = {c["id"] for c in categories}
     cleaned = []
-    for item in raw:
+    for item in _items_from_extraction(raw):
         if not item.get("text"):
             continue
         item["category"] = item.get("category") if item.get("category") in valid else "functional"
@@ -345,7 +352,7 @@ def manual_steps(external: list[dict], categories: list[dict], reality: dict,
 
     valid = {c["id"] for c in categories}
     commitments = []
-    for item in llm.parse_json_loose(reply1.read_text(encoding="utf-8")):
+    for item in _items_from_extraction(llm.parse_json_loose(reply1.read_text(encoding="utf-8"))):
         if isinstance(item, dict) and item.get("text"):
             item["category"] = item.get("category") if item.get("category") in valid else "functional"
             commitments.append(item)
