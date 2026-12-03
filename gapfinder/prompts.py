@@ -36,6 +36,8 @@ Status values (use exactly these):
 
 Be strict and evidence-based. Cite the capability or constraint id you relied on, or null.
 Never say something is covered unless a reality-base entry supports it.
+If DELIVERY ARCHITECTURE documents are provided, also check the promise against them: a promise
+the architecture does not design for is at least "ambiguous" and needs a question for delivery.
 
 Return ONLY a JSON array with one object per input id:
 {
@@ -69,5 +71,9 @@ def assess_user_prompt(commitments: list[dict], reality: dict) -> str:
     items = [{"id": c["id"], "text": c["text"], "category": c["category"],
               "source_quote": c["source_quote"], "is_measurable": c["is_measurable"],
               "in_sow": c["in_sow"]} for c in commitments]
-    return ("REALITY BASE:\n" + json.dumps(slim, indent=2)
-            + "\n\nCOMMITMENTS TO ASSESS:\n" + json.dumps(items, indent=2))
+    text = ("REALITY BASE:\n" + json.dumps(slim, indent=2))
+    architecture = reality.get("architecture")
+    if architecture:
+        text += ("\n\nDELIVERY ARCHITECTURE DOCUMENTS (what delivery has designed or built):\n"
+                 + architecture)
+    return text + "\n\nCOMMITMENTS TO ASSESS:\n" + json.dumps(items, indent=2)

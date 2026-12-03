@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS documents (
     id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     deal_id        uuid NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
     name           text NOT NULL,                  -- e.g. "sow_v2.md"
-    kind           text NOT NULL CHECK (kind IN ('sow', 'notes', 'delivery', 'reference', 'other')),
+    kind           text NOT NULL CHECK (kind IN ('pitch', 'rfp', 'sow', 'notes', 'architecture', 'delivery', 'other')),
     body           text NOT NULL,
     body_sha256    text NOT NULL,                  -- detects when a document changes between runs
     uploaded_at    timestamptz NOT NULL DEFAULT now(),
