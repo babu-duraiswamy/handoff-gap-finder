@@ -39,3 +39,24 @@ Labels are the team's own judgement (`eval/labels_*.json`), not validated by sal
 Do not present these scores as the tool's accuracy. Before relying on the AI route, improve the
 extraction step (it misses items most often) and rerun. Keep any high-risk item that is missed in
 any run as a visible review item, not a silent miss.
+
+## Step 1: recall backstop and wider cue words (five runs, via subAPI)
+
+Changes: a rules-based scan adds any promise the model did not report (`found_by: backstop`),
+the offline cue words were widened, and "offline" and "tablet" were added to the mobile
+capability keywords (the architecture document says offline mode is not available).
+
+| Measure | Before | After |
+|---|---|---|
+| Overall mean accuracy | 71.7% | 70.2% |
+| Labels correct in every run | 23 of 54 | 24 of 54 |
+| Labels never correct | 17 | 13 |
+| Average labelled items not extracted per run | 2.0 | 2.1 |
+
+Reading: no clear improvement. The difference is within run-to-run noise. Individual items moved
+both ways ("works offline" improved, "as much as they like" got worse). The backstop is kept as a
+safety net, but it did not fix extraction on its own.
+
+Rules-only note: Harbor Health stays at 64% because "works offline" ties between two capabilities
+and the first one wins. That is a matching weakness in the rules engine, not something to tune
+away by label.

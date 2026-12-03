@@ -37,7 +37,7 @@
       "area": "Frontend",
       "statement": "Responsive web app only. Native iOS and Android apps are not offered; a custom mobile build is a separate project.",
       "status": "not_supported",
-      "keywords": ["ios", "android", "mobile", "native app", "store app", "associate app", "app store", "play store"]
+      "keywords": ["ios", "android", "mobile", "native app", "store app", "associate app", "app store", "play store", "offline", "tablet"]
     },
     {
       "id": "CAP-DASHBOARD",

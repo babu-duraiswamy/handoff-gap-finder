@@ -18,7 +18,8 @@ COMMIT_CUES = re.compile(
     r"\b(will|shall|must|guarantee[sd]?|commit\w*|promis\w*|within|unlimited|"
     r"real[- ]time|integrat\w*|support\w*|deliver\w*|includ\w*|custom\w*|"
     r"migrat\w*|available|go-live|sso|single sign-on|hosted|24/7|24x7|"
-    r"weeks?|months?|roadmap|\d+(\.\d+)?%)\b",
+    r"weeks?|months?|roadmap|offline|tablet|mobile|apps?|every|all|as much|as many|"
+    r"instant\w*|no delay|\d+(\.\d+)?%)\b",
     re.IGNORECASE,
 )
 MEASURE = re.compile(r"(\d|%|\bweeks?\b|\bmonths?\b|\bdays?\b|\bhours?\b|\bby\b)", re.IGNORECASE)
@@ -120,7 +121,40 @@ def extract_claude(docs: list[dict], categories: list[dict]) -> list[dict]:
             continue
         item["category"] = item.get("category") if item.get("category") in valid else "functional"
         cleaned.append(item)
-    return _number(cleaned)
+    return _number(add_backstop(cleaned, docs, categories))
+
+
+# Words that mark two texts as the same promise. Longer words only, so "the" and "for" don't count.
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 3}
+
+
+def _covered_by(candidate: dict, found: list[dict]) -> bool:
+    """True if a model-found commitment already expresses this candidate (half its words shared)."""
+    words = _content_words(candidate["text"] + " " + candidate["source_quote"])
+    if not words:
+        return True
+    for item in found:
+        other = _content_words(item.get("text", "") + " " + item.get("source_quote", ""))
+        if other and len(words & other) / len(words) >= 0.5:
+            return True
+    return False
+
+
+def add_backstop(model_items: list[dict], docs: list[dict], categories: list[dict]) -> list[dict]:
+    """Recall backstop: add rule-found promises that the model did not report.
+
+    The model's list is kept as the primary source. Each added item is marked found_by='backstop'
+    so reviewers can see where it came from, and it is still judged by the model in step 2.
+    """
+    added = []
+    for candidate in extract_offline(docs, categories):
+        if not _covered_by(candidate, model_items):
+            candidate["found_by"] = "backstop"
+            added.append(candidate)
+    for item in model_items:
+        item.setdefault("found_by", "model")
+    return model_items + added
 
 
 def _number(items: list[dict]) -> list[dict]:
