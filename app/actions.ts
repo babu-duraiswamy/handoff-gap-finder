@@ -9,10 +9,8 @@ import { categoryConfig, reality, realityVersion } from "@/lib/config";
 
 type IncomingDoc = { name: string; kind: string; text: string };
 
-const KINDS = ["pitch", "rfp", "sow", "notes", "architecture", "delivery", "other"];
-// Promise sources are scanned for commitments. Delivery truth is given to the assessment step.
-const PROMISE_KINDS = ["pitch", "rfp", "sow", "notes", "other"];
-const DELIVERY_KINDS = ["architecture", "delivery"];
+const KINDS = ["sales", "delivery"];
+// Sales side: scanned for promises. Delivery side: given to the assessment step.
 
 type Commitment = {
   id: string;
@@ -64,8 +62,8 @@ export async function createDeal(formData: FormData) {
     throw new Error("Documents could not be read. Try uploading them again.");
   }
   docs = docs.filter((d) => d && typeof d.name === "string" && typeof d.text === "string" && d.text.trim());
-  docs = docs.map((d) => ({ ...d, kind: KINDS.includes(d.kind) ? d.kind : "other" }));
-  if (docs.length === 0) throw new Error("Add at least one .md or .txt document.");
+  docs = docs.map((d) => ({ ...d, kind: KINDS.includes(d.kind) ? d.kind : "sales" }));
+  if (!docs.some((d) => d.kind === "sales")) throw new Error("Add at least one sales document (pitch, RFP, SOW or notes).");
 
   const rows = (await sql()`INSERT INTO deals (alias) VALUES (${alias})
                             ON CONFLICT (alias) DO NOTHING RETURNING id`) as { id: string }[];
@@ -93,12 +91,12 @@ export async function runAnalysis(dealId: string) {
     kind: string;
     body: string;
   }[];
-  const docs = all.filter((d) => PROMISE_KINDS.includes(d.kind));
+  const docs = all.filter((d) => d.kind === "sales");
   const architecture = all
-    .filter((d) => DELIVERY_KINDS.includes(d.kind))
+    .filter((d) => d.kind === "delivery")
     .map((d) => `=== ${d.name} ===\n${d.body}`)
     .join("\n\n");
-  if (docs.length === 0) throw new Error("Add at least one pitch, RFP, SOW or notes document.");
+  if (docs.length === 0) throw new Error("Add at least one sales document (pitch, RFP, SOW or notes).");
 
   const h = await headers();
   const host = h.get("host");

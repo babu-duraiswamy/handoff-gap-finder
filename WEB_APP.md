@@ -5,12 +5,13 @@ engine as the command-line tool. Hosted on Vercel.
 
 ## What it does
 
-1. **Sign in** with a Google account from the allowed domain (default `techjays.com`).
-2. **New deal:** upload the sales side (pitch deck, RFP response, SOW, call notes) and the delivery side
-   (architecture doc, delivery notes). Each file gets a role.
-3. **Run gap analysis:** promises from the sales side are checked against the reality base and the
-   architecture documents. Results are saved, so runs can be compared later.
-4. **Gap report:** readiness, status counts, questions for delivery, and safer SOW wording.
+1. **Sign in** with your Techjays Google account.
+2. **New deal:** upload the sales side (pitch deck, RFP response, SOW draft, call notes). Optionally
+   upload the delivery side (architecture doc, delivery notes).
+3. **Run gap analysis:** each promise from the sales side is checked against what the platform can do
+   and, if uploaded, against the delivery side.
+4. **Report:** readiness score, the questions delivery must answer, and suggested SOW wording you can
+   copy. A person decides what goes into the SOW. The tool does not edit contracts.
 
 Use fictional or anonymised documents only until the company has approved real client data.
 
@@ -23,7 +24,7 @@ Use fictional or anonymised documents only until the company has approved real c
 | `lib/db.ts` | Neon connection (reads `DATABASE_URL`) |
 | `lib/config.ts` | Reality base and categories, shared with the Python engine |
 | `api/analyse.py` | Vercel Python function that runs `gapfinder` |
-| `db/schema.sql` | Database tables |
+| `db/schema.sql` | Database tables (two document roles: sales, delivery) |
 | `scripts/migrate.mjs` | Applies the schema |
 
 ## Setup

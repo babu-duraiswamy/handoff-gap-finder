@@ -75,9 +75,5 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
 }
 
 function roleLabel(kind: string): string {
-  const labels: Record<string, string> = {
-    pitch: "Sales pitch deck", rfp: "RFP response", sow: "SOW draft", notes: "Sales call notes",
-    architecture: "Architecture doc", delivery: "Delivery notes", other: "Other",
-  };
-  return labels[kind] ?? kind;
+  return kind === "delivery" ? "Delivery side (architecture, delivery notes)" : "Sales side (pitch, RFP, SOW, notes)";
 }

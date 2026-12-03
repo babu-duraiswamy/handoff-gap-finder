@@ -63,6 +63,18 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         </ol>
       )}
 
+      {rows.some((r) => r.status !== "covered" && r.safer_wording) && (
+        <>
+          <h2>Suggested SOW wording</h2>
+          <p className="muted">Starting points for the SOW. A person decides what goes in.</p>
+          <textarea readOnly rows={8} style={{ fontFamily: "monospace" }}
+            defaultValue={rows
+              .filter((r) => r.status !== "covered" && r.safer_wording)
+              .map((r) => `${r.code}: ${r.safer_wording}`)
+              .join("\n\n")} />
+        </>
+      )}
+
       <h2>Commitments</h2>
       <table>
         <thead><tr><th>Code</th><th>Promise</th><th>Status</th><th>Why</th><th>Safer SOW wording</th></tr></thead>
