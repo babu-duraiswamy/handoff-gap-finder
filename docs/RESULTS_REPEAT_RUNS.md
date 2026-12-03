@@ -109,3 +109,21 @@ so the gain should be confirmed on more runs before it is presented as settled. 
 the weakest deal.
 
 Raw output: `output/repeat_step3/` (gitignored), summary in `summary.json`.
+
+## Holdout check: three new deals, not used for tuning
+
+Labels were written from the reality base before any run (commit "Add three new fictional deals").
+One run per deal. Small sample: treat as a first look, not a measure.
+
+| Deal | Style | Rules engine | Claude |
+|---|---|---|---|
+| kestrel_logistics | formal SOW plus delivery notes | 100% (10 of 10) | 80% (8 of 10) |
+| bluepeak_clinic | one-page summary, bullet list | 50% (4 of 8 scored, 4 not extracted) | 75% (3 of 4 scored, 4 not extracted) |
+| orchid_bank | call notes only, no SOW | 57% (4 of 7) | 100% (7 of 7) |
+
+Findings:
+- **Missed promises:** in the one-page summary, four bullets were never extracted by either engine: "99.95 percent", "zero downtime", "CSV" and "API". Bullets without section headings or cue words are dropped. This is the main thing to fix before claiming the tool works for all SOW styles.
+- **SSO judged ambiguous by Claude:** both Kestrel and Bluepeak state SSO plainly, but Claude marks it ambiguous. The assessment prompt asks for "measurable enough" wording, which non-numeric features rarely have. The prompt should be fixed on a fresh set of deals, not on these, since these labels were used to spot it.
+- **Rules engine on the SOW:** its 100% is not fair evidence. The rules were written with the same vocabulary as the sample deals.
+
+Not changed: no prompt or rule was tuned on these three deals.
