@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { createDeal } from "../../actions";
+import { useActionState, useState } from "react";
+import { createDealAction, type ActionState } from "../../actions";
 
 type Doc = { name: string; kind: "sales" | "delivery"; text: string };
 
 export default function NewDealForm() {
   const [docs, setDocs] = useState<Doc[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [localError, setError] = useState<string | null>(null);
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(createDealAction, {});
+  const error = localError ?? state.error ?? null;
 
   async function addFiles(kind: Doc["kind"], files: FileList | null) {
     if (!files) return;
@@ -30,11 +32,13 @@ export default function NewDealForm() {
 
   return (
     <form
-      action={createDeal}
+      action={formAction}
       onSubmit={(e) => {
         if (!hasSales) {
           e.preventDefault();
           setError("Add at least one sales document.");
+        } else {
+          setError(null);
         }
       }}
     >
@@ -66,7 +70,7 @@ export default function NewDealForm() {
 
       <input type="hidden" name="docs" value={JSON.stringify(docs)} />
       {error && <p className="error">{error}</p>}
-      <button className="btn" type="submit">Create deal</button>
+      <button className="btn" type="submit" disabled={pending}>{pending ? "Creating…" : "Create deal"}</button>
     </form>
   );
 }

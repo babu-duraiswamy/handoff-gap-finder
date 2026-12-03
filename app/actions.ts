@@ -3,14 +3,18 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { signIn, signOut, requireUser } from "@/auth";
 import { sql } from "@/lib/db";
 import { categoryConfig, reality, realityVersion } from "@/lib/config";
 
+// Errors are returned as values, not thrown: production hides the text of thrown server-action errors.
+export type ActionState = { error?: string; ok?: boolean };
+
 type IncomingDoc = { name: string; kind: string; text: string };
 
 const KINDS = ["sales", "delivery"];
-// Sales side: scanned for promises. Delivery side: given to the assessment step.
+const STATUSES = ["covered", "ambiguous", "unsupported", "conflict", "unverified"];
 
 type Commitment = {
   id: string;
@@ -37,7 +41,9 @@ type AnalysisResult = {
   error?: string;
 };
 
-const STATUSES = ["covered", "ambiguous", "unsupported", "conflict", "unverified"];
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : "Something went wrong. Try again.";
+}
 
 export async function signInWithGoogle() {
   await signIn("google", { redirectTo: "/" });
@@ -47,7 +53,9 @@ export async function signOutUser() {
   await signOut({ redirectTo: "/" });
 }
 
-export async function createDeal(formData: FormData) {
+// ---------------------------------------------------------------- create deal
+
+async function createDealCore(formData: FormData): Promise<string> {
   await requireUser();
 
   const alias = String(formData.get("alias") ?? "").trim().toLowerCase();
@@ -59,15 +67,17 @@ export async function createDeal(formData: FormData) {
   try {
     docs = JSON.parse(String(formData.get("docs") ?? "[]"));
   } catch {
-    throw new Error("Documents could not be read. Try uploading them again.");
+    throw new Error("The documents could not be read. Remove them and upload again.");
   }
   docs = docs.filter((d) => d && typeof d.name === "string" && typeof d.text === "string" && d.text.trim());
   docs = docs.map((d) => ({ ...d, kind: KINDS.includes(d.kind) ? d.kind : "sales" }));
-  if (!docs.some((d) => d.kind === "sales")) throw new Error("Add at least one sales document (pitch, RFP, SOW or notes).");
+  if (!docs.some((d) => d.kind === "sales")) {
+    throw new Error("Add at least one sales document (pitch, RFP, SOW or notes).");
+  }
 
   const rows = (await sql()`INSERT INTO deals (alias) VALUES (${alias})
                             ON CONFLICT (alias) DO NOTHING RETURNING id`) as { id: string }[];
-  if (rows.length === 0) throw new Error(`A deal named "${alias}" already exists.`);
+  if (rows.length === 0) throw new Error(`A deal named "${alias}" already exists. Choose another name.`);
   const dealId = rows[0].id;
 
   await sql().transaction(
@@ -78,11 +88,22 @@ export async function createDeal(formData: FormData) {
                    ON CONFLICT DO NOTHING`;
     }),
   );
+  return dealId;
+}
 
+export async function createDealAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  let dealId: string;
+  try {
+    dealId = await createDealCore(formData);
+  } catch (e) {
+    return { error: message(e) };
+  }
   redirect(`/deals/${dealId}`);
 }
 
-export async function runAnalysis(dealId: string) {
+// ---------------------------------------------------------------- run analysis
+
+async function runAnalysisCore(dealId: string): Promise<string> {
   const user = await requireUser();
 
   const all = (await sql()`SELECT DISTINCT ON (name) name, kind, body FROM documents
@@ -96,26 +117,34 @@ export async function runAnalysis(dealId: string) {
     .filter((d) => d.kind === "delivery")
     .map((d) => `=== ${d.name} ===\n${d.body}`)
     .join("\n\n");
-  if (docs.length === 0) throw new Error("Add at least one sales document (pitch, RFP, SOW or notes).");
+  if (docs.length === 0) throw new Error("Add at least one sales document before running the analysis.");
+
+  const secret = process.env.ANALYSE_SECRET ?? "";
+  if (!secret) {
+    throw new Error("ANALYSE_SECRET is missing in Vercel. Add it under Settings, Environment Variables, then redeploy.");
+  }
 
   const h = await headers();
   const host = h.get("host");
   const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
-  const secret = process.env.ANALYSE_SECRET ?? "";
-  if (!secret) throw new Error("ANALYSE_SECRET is not set on the server.");
 
-  const res = await fetch(`${proto}://${host}/api/analyse`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-analyse-secret": secret },
-    body: JSON.stringify({
-      docs: docs.map((d) => ({ name: d.name, text: d.body })),
-      categories: categoryConfig,
-      reality: { ...reality, architecture: architecture || undefined },
-    }),
-    cache: "no-store",
-  });
-  const result = (await res.json()) as AnalysisResult;
-  if (!res.ok || result.error) throw new Error(result.error ?? `Analysis failed (${res.status})`);
+  let res: Response;
+  try {
+    res = await fetch(`${proto}://${host}/api/analyse`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-analyse-secret": secret },
+      body: JSON.stringify({
+        docs: docs.map((d) => ({ name: d.name, text: d.body })),
+        categories: categoryConfig,
+        reality: { ...reality, architecture: architecture || undefined },
+      }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("The analysis service could not be reached. Try again in a minute.");
+  }
+  const result = (await res.json().catch(() => ({ error: "Unreadable reply from the analysis service." }))) as AnalysisResult;
+  if (!res.ok || result.error) throw new Error(result.error ?? `Analysis failed (${res.status}).`);
 
   const rv = JSON.stringify(reality);
   await sql()`INSERT INTO reality_versions (version, content, owner)
@@ -148,6 +177,42 @@ export async function runAnalysis(dealId: string) {
     );
   }
   if (writes.length) await sql().transaction(writes);
+  return runId;
+}
 
+export async function runAnalysisAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const dealId = String(formData.get("dealId") ?? "");
+  let runId: string;
+  try {
+    runId = await runAnalysisCore(dealId);
+  } catch (e) {
+    return { error: message(e) };
+  }
   redirect(`/deals/${dealId}/runs/${runId}`);
+}
+
+// ---------------------------------------------------------------- human decision
+
+export async function saveReviewAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const reviewer = await requireUser();
+    const dealId = String(formData.get("dealId") ?? "");
+    const runId = String(formData.get("runId") ?? "");
+    const commitmentId = String(formData.get("commitmentId") ?? "");
+    const finalStatus = String(formData.get("finalStatus") ?? "");
+    const note = String(formData.get("note") ?? "").trim().slice(0, 1000) || null;
+
+    if (!STATUSES.includes(finalStatus)) return { error: "Choose a status before saving." };
+
+    const inserted = (await sql()`INSERT INTO reviews (commitment_id, reviewer, final_status, note)
+                 SELECT c.id, ${reviewer}, ${finalStatus}, ${note}
+                 FROM commitments c WHERE c.id = ${commitmentId} AND c.run_id = ${runId}
+                 RETURNING id`) as { id: string }[];
+    if (inserted.length === 0) return { error: "That promise is not part of this report." };
+
+    revalidatePath(`/deals/${dealId}/runs/${runId}`);
+    return { ok: true };
+  } catch (e) {
+    return { error: message(e) };
+  }
 }

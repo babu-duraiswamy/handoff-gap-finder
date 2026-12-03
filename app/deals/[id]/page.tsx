@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { sql } from "@/lib/db";
-import { runAnalysis } from "@/app/actions";
+import RunButton from "./RunButton";
+import EngineBadge from "@/app/ui/EngineBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,6 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
     commitment_count: number; high_risk_count: number; needs_review_count: number;
   }[];
 
-  const runAgain = runAnalysis.bind(null, id);
-
   return (
     <>
       <p><Link href="/">← All deals</Link></p>
@@ -47,10 +46,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
         )}
       </div>
 
-      <form action={runAgain}>
-        <button className="btn" type="submit">Run gap analysis</button>
-      </form>
-      <p className="muted">Takes about 30 to 40 seconds with Claude, or a few seconds with the rules engine.</p>
+      <RunButton dealId={id} />
 
       <h2>Previous runs</h2>
       {runs.length === 0 ? <p className="muted">No runs yet.</p> : (
@@ -60,7 +56,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             {runs.map((r) => (
               <tr key={r.id}>
                 <td data-label="When"><Link href={`/deals/${id}/runs/${r.id}`}>{new Date(r.started_at).toLocaleString()}</Link></td>
-                <td data-label="Engine">{r.engine}</td>
+                <td data-label="Engine"><EngineBadge engine={r.engine} /></td>
                 <td data-label="Readiness">{r.readiness_pct === null ? "–" : `${r.readiness_pct}%`}</td>
                 <td data-label="Commitments">{r.commitment_count}</td>
                 <td data-label="High risk">{r.high_risk_count}</td>
