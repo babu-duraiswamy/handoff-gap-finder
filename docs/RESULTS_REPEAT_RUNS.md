@@ -83,9 +83,29 @@ lost), Northwind 75%.
 **Reading.** Extraction improved: the two-pass prompt found the verbal promises more reliably.
 Judgement got worse: at high effort the model marked clearly covered items ("CSV export",
 "REST API") as ambiguous, which cost more accuracy than extraction gained. Fabrikam and Green Grid
-dropped most. Keeping the two-pass prompt and dropping high effort is the untested next candidate;
-it needs its own five-run test before it can be claimed to help.
+dropped most. Keeping the two-pass prompt and dropping high effort was tested next: see Step 3.
 
 **Run incident.** The Step 2 test was stopped early by a `pkill` I issued while Northwind was still
 running, so Northwind's runs were refused. Northwind was rerun separately and merged. Lumen's fifth
 run was cut off by the gateway and is missing. The overall figure above includes that gap.
+
+## Step 3: two-pass extraction only, default effort (five runs, via subAPI)
+
+Changes: the two-pass extraction prompt is kept. `GAPFINDER_REASONING_EFFORT` is left unset, so the
+gateway default applies. This is now the default setting for the tool.
+
+| Test | Overall (rescored) | Labels correct in every run | Labels never correct |
+|---|---|---|---|
+| Baseline | 70.4% | 32 of 54 | 13 |
+| Step 2: two-pass and high effort | 65.4% | 34 of 54 | 15 |
+| Step 3: two-pass, default effort | 74.8% | 33 of 54 | 7 |
+
+Per deal (Step 3): Fabrikam 55%, Green Grid 82%, Harbor Health 87%, Lumen 80%, Northwind 69%.
+Not extracted on average: 0 (Step 2 and baseline both missed some labelled items).
+
+**Reading.** Removing high effort recovered the judgement loss, and the two-pass extraction kept its
+recall gain. Five runs per deal is a small sample: Northwind fell while Harbor and Green Grid rose,
+so the gain should be confirmed on more runs before it is presented as settled. Fabrikam is still
+the weakest deal.
+
+Raw output: `output/repeat_step3/` (gitignored), summary in `summary.json`.
