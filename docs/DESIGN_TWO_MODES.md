@@ -168,6 +168,5 @@ decision is what counts.
   estimate that the PM confirms.
 - Effort figures carry a status: proposed, confirmed by PM, or simulated. Only confirmed figures are used
   to plan a timeline.
-- Access: because everything is internal, the team wants the deal list visible to everyone in the company
-  only if they work on the deal. This needs a decision: either per-deal access (a list of people on each
-  deal), or all staff can see all deals. Today every signed-in Techjays account sees every deal.
+- Access: every signed-in Techjays account can see every deal. This is agreed for the working model and
+  is a known gap. Per-deal access (a list of people on each deal) is a later refinement.

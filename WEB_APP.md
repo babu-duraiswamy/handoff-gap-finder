@@ -78,5 +78,5 @@ Open http://localhost:3000. The Python function only runs on Vercel, so for loca
 
 - Analysis can take 30 to 40 seconds with Claude. The function is allowed 120 seconds in `vercel.json`.
   Vercel's free plan may cap this lower.
-- Every signed-in user sees every deal. That suits a small team; per-deal access is a later step.
+- Every signed-in Techjays account sees every deal. Agreed for the working model; per-deal access is a later refinement.
 - The Python function refuses calls without the `ANALYSE_SECRET` header.
