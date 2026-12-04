@@ -145,10 +145,29 @@ decision is what counts.
 5. **Stability check** (small): measure run-to-run variation with and without a fixed low randomness
    setting.
 
-## 10. Decisions needed
+## 10. Decisions (agreed)
 
-1. Is Mode B needed for most deals, or only some? This sets how much to build first.
-2. Who owns the past builds record, and can an anonymised version be shared with the tool?
-3. Who agrees the effort norms? The placeholders must be replaced before any effort figure is shown to a
-   customer.
-4. Should a custom-build report be shown to customers at all, or kept internal?
+1. **Custom builds are the common case.** Mode B is the main mode and gets built first. Mode A stays for
+   deals that really are a product.
+   - **Reusable framework.** Many customers share a framework but differ in use cases. The framework gets
+     its own capability list (like Mode A), and Mode B checks the difference between the framework and
+     the customer's use case. This is the third benchmark to add to Mode B.
+2. **Past builds.** Real project data cannot be used. We will write reconstructed records from memory,
+   with fictional names, and mark every field as "estimated, not actual". Whether anonymised totals
+   (weeks, team size) may be used at all must be confirmed with whoever owns the data policy. Until then,
+   the records stay simulated. Owner of the record: the delivery lead, to be named.
+3. **Effort norms.** The Project Manager responsible for delivery owns each estimate, agreed with Product,
+   Development and Account Management. The tool does not hold a fixed norm table. It proposes an effort
+   range for the PM to confirm, and every figure shows who approved it.
+4. **Reports are internal only.** Nothing from the tool goes to a customer. The suggested SOW wording is an
+   internal draft for the sales and delivery team to use when they write the SOW themselves.
+
+### What the decisions change
+
+- Mode B is built first. Its benchmark is past builds, the framework capability list and the effort
+  estimate that the PM confirms.
+- Effort figures carry a status: proposed, confirmed by PM, or simulated. Only confirmed figures are used
+  to plan a timeline.
+- Access: because everything is internal, the team wants the deal list visible to everyone in the company
+  only if they work on the deal. This needs a decision: either per-deal access (a list of people on each
+  deal), or all staff can see all deals. Today every signed-in Techjays account sees every deal.
