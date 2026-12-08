@@ -57,7 +57,7 @@ pre{white-space:pre-wrap;font:13px/1.5 system-ui,sans-serif;background:#f8f9fb;b
 <body>
 <header>
   <h1>Bad News Delivery &amp; Trade-Off Simulator</h1>
-  <p>Runs entirely in this browser tab. Nothing you type is sent or saved. The sample project is fictional.</p>
+  <p>Scripted mode runs fully offline. Live mode sends your replies to the local subAPI gateway on this PC, which sends them to Claude. Nothing is saved. The sample project is fictional.</p>
 </header>
 <nav>
   <button id="tabPrep" class="on">1. Prepare the options</button>
@@ -141,9 +141,13 @@ pre{white-space:pre-wrap;font:13px/1.5 system-ui,sans-serif;background:#f8f9fb;b
         <option value="fixed">Fixed launch: "the date is not negotiable"</option>
         <option value="blame">Blame: "your team should have seen this coming"</option>
       </select>
+      <select id="f_mode" style="max-width:190px"><option value="scripted">Scripted (offline)</option><option value="live">Live Claude (subAPI)</option></select>
+      <select id="f_model" style="max-width:200px"><option value="claude/haiku">Claude Haiku (lighter)</option><option value="claude">Claude Sonnet (better)</option></select>
       <button class="primary" id="btnStart">Start the call</button>
+      <button class="ghost hidden" id="btnEnd">End call</button>
       <span class="score" id="score"></span>
     </div>
+    <p class="note" id="gwStatus">Scripted mode does not need the gateway.</p>
     <div class="chat" id="chat" style="margin-top:14px"></div>
     <div id="replyArea" class="hidden" style="margin-top:12px">
       <label>Your reply</label>
@@ -363,7 +367,7 @@ function updateScore(){
   const p = rs.total ? Math.round(rs.pass / rs.total * 100) : 0;
   $('score').textContent = rs.total ? `Score: ${rs.pass}/${rs.total} (${p}%)` : '';
 }
-function startCall(){
+function startScripted(){
   if (!lastAnalysis) build();
   rs = { persona: $('f_persona').value, turn: 0, pass: 0, total: 0 };
   $('chat').innerHTML = ''; $('feedback').innerHTML = ''; $('nextRow').innerHTML = '';
@@ -409,7 +413,7 @@ function modelAnswer(c){
     `or C, move go-live to ${fmtDate(a.newDate)} with full scope. I recommend ${REC_LABEL[a.rec].toLowerCase()}. ` +
     `I need your decision by ${c.decisionBy}.`;
 }
-function checkReply(){
+function checkScripted(){
   const text = $('answer').value;
   if (!text.trim()) return;
   bubble(text, 'me');
@@ -449,6 +453,110 @@ $('btnCopy').onclick = () => {
   $('btnCopy').textContent = 'Copied';
   setTimeout(() => $('btnCopy').textContent = 'Copy briefing', 1500);
 };
+/* ---------- live mode (Claude via the subAPI gateway) ---------- */
+const GATEWAY = 'http://127.0.0.1:8787';
+let liveMsgs = [], busy = false;
+const BRIEFS = {
+  priority:'A sponsor who says everything is priority and needs everything by the date. Refuses to choose between items unless pushed.',
+  sponsor:'An angry sponsor. This is the second time the project has slipped. Distrusts the project manager and wants accountability.',
+  budget:'A budget-focused finance lead. Hates extra spend and wants the cheapest option, fast.',
+  fixed:'A launch owner for a fixed event with a press release. Insists the date does not move and that the features move instead.',
+  blame:'A manager who blames the delivery team for missing the risk earlier and wants a named person accountable.'
+};
+function systemPrompt(key, c){
+  const finish = fmtDate(addWorkingDays(c.i.planned, c.i.slip));
+  return [
+    'You are playing a demanding client in a live project call. Stay in character as the client at all times. Never mention being an AI, a simulator or a model.',
+    'Persona: ' + BRIEFS[key],
+    `Project: ${c.i.project}. Blocker: ${BLOCKERS[c.i.blocker]}. ${c.i.what}`,
+    `Planned go-live: ${c.planned}. If nothing changes it finishes ${finish}, ${c.i.slip} working days late.`,
+    `Options the project manager may offer: A, defer about ${c.a.pct}% of scope; B, add ${c.i.add} people, recovering about ${c.a.gainB} of ${c.i.slip} days; C, move go-live to ${fmtDate(c.a.newDate)} with full scope.`,
+    'Reply in one to three short sentences, the way a client speaks on a call. Push back on vague answers. Ask for a specific date or a ranking when none is given. Accept a clear option with a clear decision and deadline. Do not coach the project manager and do not write stage directions.'
+  ].join('\n');
+}
+function setBusy(b){ busy = b; $('btnCheck').disabled = b; $('answer').disabled = b; }
+async function callGateway(messages){
+  const r = await fetch(GATEWAY + '/v1/chat/completions', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ model: $('f_model').value, messages })
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const j = await r.json();
+  return j.choices[0].message.content.trim();
+}
+async function checkGateway(){
+  try{
+    const r = await fetch(GATEWAY + '/health');
+    const j = await r.json();
+    const paused = (j.paused_providers && j.paused_providers.length) ? 'paused: ' + JSON.stringify(j.paused_providers) : 'no pauses';
+    $('gwStatus').textContent = 'Gateway: running, ' + paused + '.';
+  } catch(e){
+    $('gwStatus').textContent = 'Gateway: not reachable. Run npm start in the subapi folder, or switch to Scripted.';
+  }
+}
+function startLive(){
+  if (!lastAnalysis) build();
+  const c = ctxNow(), key = $('f_persona').value, p = PERSONAS[key];
+  rs = { persona:key, turn:0, pass:0, total:0 };
+  const opener = p.turns[0](c);
+  liveMsgs = [ {role:'system', content: systemPrompt(key, c)}, {role:'assistant', content: opener} ];
+  $('chat').innerHTML = ''; $('feedback').innerHTML = ''; $('nextRow').innerHTML = '';
+  $('replyArea').classList.remove('hidden'); $('btnEnd').classList.remove('hidden');
+  $('answer').value = ''; updateScore(); bubble(opener, 'them');
+  checkGateway();
+}
+function scoreAndShow(text){
+  const p = PERSONAS[rs.persona], c = ctxNow();
+  const checks = judge(text, p), passed = checks.filter(x => x.ok).length;
+  rs.pass += passed; rs.total += checks.length; updateScore();
+  $('feedback').innerHTML = `
+    <p><b>${passed} of ${checks.length} checks passed.</b></p>
+    <ul class="feedback">${checks.map(x => `<li class="${x.ok?'pass':'fail'}">${x.label}${x.ok?'':`<span class="fix">${x.fix}</span>`}</li>`).join('')}</ul>
+    <p><b>Model answer (adapt the words, keep the structure):</b></p>
+    <div class="say">${escapeHtml(modelAnswer(c))}</div>`;
+}
+async function checkLive(){
+  const text = $('answer').value;
+  if (!text.trim() || busy) return;
+  bubble(text, 'me');
+  liveMsgs.push({role:'user', content:text});
+  $('answer').value = '';
+  setBusy(true);
+  const typing = document.createElement('div');
+  typing.className = 'bubble them'; typing.textContent = 'Client is typing…';
+  $('chat').appendChild(typing);
+  try {
+    const reply = await callGateway(liveMsgs);
+    typing.remove();
+    liveMsgs.push({role:'assistant', content:reply});
+    bubble(reply, 'them');
+    scoreAndShow(text);
+  } catch(e){
+    typing.remove();
+    liveMsgs.pop();
+    $('chat').lastElementChild.remove();
+    $('answer').value = text;
+    bubble('Could not get the client reply: ' + e.message + '. Your reply is back in the box, so you can send it again.', 'them');
+  } finally {
+    setBusy(false); $('answer').focus();
+  }
+}
+function endLive(){
+  bubble('[Client ends the call]', 'them');
+  $('replyArea').classList.add('hidden'); $('btnEnd').classList.add('hidden');
+  $('feedback').innerHTML = `<p><b>Call finished.</b> ${rs.total ? 'Score: ' + rs.pass + '/' + rs.total + '.' : ''} Start again to rehearse another persona.</p>`;
+}
+function startCall(){
+  $('btnEnd').classList.add('hidden');
+  return $('f_mode').value === 'live' ? startLive() : startScripted();
+}
+function checkReply(){ return $('f_mode').value === 'live' ? checkLive() : checkScripted(); }
+$('btnEnd').onclick = endLive;
+$('f_mode').onchange = () => {
+  if ($('f_mode').value === 'live') checkGateway();
+  else $('gwStatus').textContent = 'Scripted mode does not need the gateway.';
+};
+
 loadSample();
 </script>
 </body>

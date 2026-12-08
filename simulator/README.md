@@ -35,3 +35,27 @@ network calls and no saved data. Real project details stay on your machine.
 
 Before the presentation, pick one real delay, write its numbers on paper, and run it through the tool
 on your own laptop only. Do not commit real project data to this repository.
+
+## Live mode (optional, uses your Claude subscription through subAPI)
+
+In the Rehearse tab, change the mode to **Live Claude (subAPI)**. Claude then plays the client,
+replying to what you actually say. Scripted mode still works without it.
+
+Setup, inside WSL/Linux on the same PC as the gateway:
+
+1. Allow the page's address in subAPI. In `~/subapi/.env` add:
+   ```
+   SUBAPI_CORS_ORIGINS=http://localhost:8000
+   ```
+   Then restart the gateway (Ctrl+C in its window, then `npm start`).
+2. Serve the simulator folder on port 8000, in a separate Ubuntu window:
+   ```bash
+   mkdir -p ~/simulator
+   cp /mnt/c/Users/srten/Downloads/bad-news-simulator.html ~/simulator/
+   cd ~/simulator && python3 -m http.server 8000
+   ```
+3. Open `http://localhost:8000/bad-news-simulator.html` in your Windows browser.
+
+The page shows gateway status in the Rehearse tab. If it says "not reachable", the gateway
+is not running or the CORS line is missing. Each live reply uses a little of your allowance.
+Your replies are sent to the local gateway only; nothing else is contacted.
