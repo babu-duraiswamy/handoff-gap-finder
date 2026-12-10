@@ -114,12 +114,15 @@ pre{white-space:pre-wrap;font:13px/1.5 system-ui,sans-serif;background:#f8f9fb;b
       <div class="row">
         <button class="primary" id="btnBuild">Build the three options</button>
         <button class="ghost" id="btnSample">Load fictional sample</button>
+        <select id="g_model" style="max-width:200px"><option value="claude/haiku">Haiku (faster)</option><option value="claude">Sonnet (better)</option></select>
+        <button class="primary" id="btnClaude">Generate options with Claude</button>
       </div>
     </div>
     <div class="card" id="summary"><h2>Summary</h2><p class="pl">Fill in the form and press Build.</p></div>
   </div>
 
   <div class="options" id="options"></div>
+  <div id="claudeOpts"></div>
 
   <div class="card" style="margin-top:16px">
     <h2>Briefing you can read or paste</h2>
@@ -556,6 +559,74 @@ $('f_mode').onchange = () => {
   if ($('f_mode').value === 'live') checkGateway();
   else $('gwStatus').textContent = 'Scripted mode does not need the gateway.';
 };
+
+/* ---------- options written by Claude (via subAPI) ---------- */
+const OPT_SYSTEM = `You are an experienced delivery lead helping a project manager prepare for a difficult client call about a delay. Use only the facts provided. Do not invent numbers. If a fact is missing, say so in "assumptions". Produce three recovery options: A (cut scope), B (add capacity), C (shift the date). Recommend one of them, or "B+A" if both are needed. Reply with only a JSON object, no other text, in this shape:
+{"recommendation":"A|B|C|B+A","recommendation_reason":"string","assumptions":["string"],"options":[{"id":"A|B|C","name":"string","what_changes":"string","key_numbers":"string","gains":"string","costs_and_risks":"string","what_to_ask_client":"string","say_it_like_this":"string"}]}
+Keep each text field under 40 words. say_it_like_this must be one or two sentences a project manager can say out loud.`;
+function clientFacts(){
+  const i = readInputs();
+  return {
+    project: i.project, blocker: BLOCKERS[i.blocker], what_happened: i.what,
+    planned_go_live: fmtDate(i.planned), slip_working_days: i.slip,
+    remaining_work_working_days_at_current_team: i.remaining, current_team_people: i.team,
+    people_you_could_add: i.add, ramp_up_weeks: i.ramp, work_can_be_split: i.parallel,
+    date_flexibility: i.hard, deferrable_items: i.defer,
+    decision_needed_by: fmtDate(addWorkingDays(new Date(), 3))
+  };
+}
+function parseJsonLoose(text){
+  const s = text.indexOf('{'), e = text.lastIndexOf('}');
+  if (s < 0 || e < s) throw new Error('Claude did not return a JSON object.');
+  return JSON.parse(text.slice(s, e + 1));
+}
+function renderClaude(d){
+  const opts = Array.isArray(d.options) ? d.options : [];
+  const cards = opts.map(o => `
+    <div class="card opt ${d.recommendation && String(d.recommendation).includes(o.id) ? 'rec' : ''}">
+      <h3>${escapeHtml(o.id || '')}. ${escapeHtml(o.name || '')}</h3>
+      <div class="pl">${escapeHtml(o.what_changes || '')}</div>
+      <div class="num" style="font-size:16px">${escapeHtml(o.key_numbers || '')}</div>
+      <div class="pros"><div class="plus">${escapeHtml(o.gains || '')}</div><div class="minus">${escapeHtml(o.costs_and_risks || '')}</div></div>
+      <p class="pl"><b>Ask the client:</b> ${escapeHtml(o.what_to_ask_client || '')}</p>
+      <div class="say">${escapeHtml(o.say_it_like_this || '')}</div>
+    </div>`).join('');
+  const assumptions = (d.assumptions || []).map(a => `<li>${escapeHtml(a)}</li>`).join('');
+  $('claudeOpts').innerHTML = `
+    <div class="card" style="margin-top:16px">
+      <h2>Options written by Claude</h2>
+      <p><b>Recommendation: ${escapeHtml(d.recommendation || '?')}.</b> ${escapeHtml(d.recommendation_reason || '')}</p>
+      ${assumptions ? `<p class="pl"><b>Assumptions to check:</b></p><ul>${assumptions}</ul>` : ''}
+      <p class="note">Compare these numbers with the formula options above. If they differ, check the inputs before you use either.</p>
+    </div>
+    <div class="options">${cards}</div>`;
+}
+async function generateWithClaude(){
+  const box = $('claudeOpts');
+  box.innerHTML = '<div class="card" style="margin-top:16px"><p class="pl">Asking Claude for three options. This can take up to a minute…</p></div>';
+  $('btnClaude').disabled = true;
+  try {
+    const r = await fetch(GATEWAY + '/v1/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: $('g_model').value,
+        response_format: { type:'json_object' },
+        messages: [
+          { role:'system', content: OPT_SYSTEM },
+          { role:'user', content: 'Facts:\n' + JSON.stringify(clientFacts(), null, 2) }
+        ]
+      })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    const j = await r.json();
+    renderClaude(parseJsonLoose(j.choices[0].message.content));
+  } catch(e){
+    box.innerHTML = `<div class="card" style="margin-top:16px"><p class="warn"><b>Could not get options from Claude.</b> ${escapeHtml(e.message)}</p><p class="pl">Check that npm start is running in the subapi folder. The formula options above still work.</p></div>`;
+  } finally {
+    $('btnClaude').disabled = false;
+  }
+}
+$('btnClaude').onclick = generateWithClaude;
 
 loadSample();
 </script>
