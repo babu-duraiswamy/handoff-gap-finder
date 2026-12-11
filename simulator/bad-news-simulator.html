@@ -457,7 +457,8 @@ $('btnCopy').onclick = () => {
   setTimeout(() => $('btnCopy').textContent = 'Copy briefing', 1500);
 };
 /* ---------- live mode (Claude via the subAPI gateway) ---------- */
-const GATEWAY = 'http://127.0.0.1:8787';
+// Empty string = same address that served this page (serve.mjs forwards /v1 and /health to the gateway).
+const GATEWAY = '';
 let liveMsgs = [], busy = false;
 const BRIEFS = {
   priority:'A sponsor who says everything is priority and needs everything by the date. Refuses to choose between items unless pushed.',
