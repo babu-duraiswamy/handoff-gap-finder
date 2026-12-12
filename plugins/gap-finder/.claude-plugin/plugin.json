@@ -1,0 +1,9 @@
+{
+  "name": "gap-finder",
+  "version": "0.1.0",
+  "description": "Pre-sales to delivery handoff gap finder: checks the commitments in a deal's documents against what delivery can build, and produces a report, a handoff note and JSON.",
+  "author": {
+    "name": "Techjays"
+  },
+  "keywords": ["handoff", "sow", "gap-analysis", "delivery"]
+}

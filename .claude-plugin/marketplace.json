@@ -1,0 +1,13 @@
+{
+  "name": "handoff-gap-finder",
+  "owner": {
+    "name": "Techjays"
+  },
+  "plugins": [
+    {
+      "name": "gap-finder",
+      "source": "./plugins/gap-finder",
+      "description": "Pre-sales to delivery handoff gap finder for SOWs, proposals and sales call notes."
+    }
+  ]
+}
